@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'am_blending.dart';
+import 'am_easing.dart';
 import 'am_editor_bars.dart';
 import 'am_ui.dart';
 import 'core/am_render.dart';
@@ -1107,9 +1108,8 @@ class _CornerReveal extends CustomClipper<Rect> {
   bool shouldReclip(_CornerReveal old) => old.f != f;
 }
 
-/// lOk.L's easing button: with fewer than two keyframes AM asks for them; else its graph
+/// lOk.L's easing button: with fewer than two keyframes AM asks for them; else its curve
 /// editor opens.
-// shortcut: the preset menu stands in for the graph editor (OT2).
 class AmEasingButton extends StatelessWidget {
   const AmEasingButton({
     super.key,
@@ -1124,16 +1124,20 @@ class AmEasingButton extends StatelessWidget {
   final ValueChanged<String> onEasing;
 
   @override
-  Widget build(BuildContext context) => Builder(
-    builder: (anchor) => AmIconButton(
-      icon: 'ac_ic_anim_curve',
-      tooltip: 'Easing',
-      color: AmColors.w1,
-      onPressed: !enabled
-          ? null
-          : easing == null
-          ? () => showDialog<void>(
-              context: anchor,
+  Widget build(BuildContext context) => AmIconButton(
+    icon: 'ac_ic_anim_curve',
+    tooltip: 'Easing',
+    color: AmColors.w1,
+    onPressed: !enabled
+        ? null
+        : () {
+            final e = easing;
+            if (e != null) {
+              showAmEasingEditor(context, easing: e, onEasing: onEasing);
+              return;
+            }
+            showDialog<void>(
+              context: context,
               builder: (c) => AlertDialog(
                 backgroundColor: AmColors.s8,
                 title: const Text(
@@ -1154,12 +1158,8 @@ class AmEasingButton extends StatelessWidget {
                   ),
                 ],
               ),
-            )
-          : () => showAmPopupMenu(anchor, [
-              for (final e in {...amEasings.keys, ?easing})
-                (amEasings[e] ?? 'Custom', () => onEasing(e)),
-            ]),
-    ),
+            );
+          },
   );
 }
 
@@ -1264,14 +1264,6 @@ const _a2 = Color(0xff1e2239);
 
 /// The A2 menu's divider (gray_line_1dp), measured on AM's project settings.
 const _a2MenuLine = Color(0xff1a1e32);
-
-/// Easing presets in AM's text form; values come from AM's own exports.
-const amEasings = {
-  'linear': 'Linear',
-  'cubicBezier 0.42 0.0 0.58 1.0': 'Ease in-out',
-  'cubicBezier 0.42 0.0 1.0 1.0': 'Ease in',
-  'cubicBezier 0.0 0.0 0.58 1.0': 'Ease out',
-};
 
 /// A row of AM value boxes (63 × 25 dp, S9) with small captions under them; tapping one asks
 /// for a new number. Boxes in one group touch, as X and Y do.

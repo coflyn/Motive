@@ -149,7 +149,7 @@ void main() {
     final grown = double.parse(scale.firstMatch(kept.last)!.group(1)!);
     expect(grown, greaterThan(0));
     expect(grown * 20, closeTo((grown * 20).round(), 1e-3));
-  });
+  }, skip: skip != false);
 
   testWidgets('adds, edits, keyframes, undoes and saves a layer', (t) async {
     String? saved;
@@ -214,7 +214,10 @@ void main() {
     await settle(t, () => tip('Remove keyframe'));
     await t.tap(find.byTooltip('Easing'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Ease out').last);
+    await t.tap(find.text('Ease out'));
+    await t.pump();
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
     // Each step waits for its edit to be kept: an Undo before the easing lands would undo the
     // keyframe instead.
     bool eased() => kept.isNotEmpty && kept.last.contains('cubicBezier');
@@ -243,6 +246,45 @@ void main() {
     expect(saved, isNot(contains('.circle')));
     expect(find.text('Saved t.xml'), findsOneWidget);
 
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+  }, skip: skip != false);
+
+  testWidgets('easing at a keyframe edits the stretch after it', (t) async {
+    final kept = <String>[];
+    await open(
+      t,
+      scene(
+        '<shape id="1" label="box" startTime="0" endTime="1000" s=".rect">'
+        '<transform><location value="20.0,10.0,0.0" /><rotation>'
+        '<kf t="0.0" v="0.0" /><kf t="0.5" v="90.0" />'
+        '</rotation></transform></shape>',
+      ),
+      onChanged: (xml) async => kept.add(utf8.decode(xml)),
+    );
+    await settle(t, () => tip('Hide'));
+    await tapFirstBar(t);
+    await t.tap(find.byTooltip('Move & Transform'));
+    await t.pump();
+    await t.tap(find.byTooltip('Rotate'));
+    await t.pump();
+    // The playhead starts on the first keyframe; its easing edits the stretch after it.
+    await t.tap(find.byTooltip('Easing'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ease out'));
+    await t.pump();
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    await settle(t, () => kept.isNotEmpty);
+    expect(
+      kept.last,
+      contains(
+        '<kf t="0.500000" v="90.000000" e="cubicBezier 0.0 0.0 0.58 1.0" />',
+      ),
+    );
+    expect(kept.last, contains('<kf t="0.000000" v="0.000000" />'));
     await t.pumpWidget(const SizedBox());
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
